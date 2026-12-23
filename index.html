@@ -307,6 +307,9 @@
             document.querySelectorAll('#typing-indicator').forEach(t => t.remove());
         }
 
+        // 이 탭의 대화 기록. 새로고침하면 새 대화가 시작된다
+        const conversation = [];
+
         let isWaiting = false;
 
         function setWaiting(waiting) {
@@ -323,6 +326,7 @@
 
             setWaiting(true);
             addMessage('user', message);
+            conversation.push({ role: 'user', content: message });
             userInput.value = '';
             showTyping();
 
@@ -330,12 +334,14 @@
                 const res = await fetch('/chat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message })
+                    body: JSON.stringify({ messages: conversation })
                 });
                 if (!res.ok) throw new Error('서버 오류 ' + res.status);
                 const data = await res.json();
                 addMessage('assistant', data.reply);
+                conversation.push({ role: 'assistant', content: data.reply });
             } catch (err) {
+                conversation.pop(); // 답을 받지 못한 질문은 기록에서 뺀다
                 addMessage('assistant', '⚠️ 응답을 받지 못했어요. 잠시 후 다시 시도해주세요.');
             } finally {
                 hideTyping();

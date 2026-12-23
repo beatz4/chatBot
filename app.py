@@ -1,19 +1,26 @@
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 import anthropic
 import os
+from typing import Literal
 
 load_dotenv()
 
 app = FastAPI()
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
-conversation_history = []
+# Claude에 보내는 최근 메시지 수. 홀수여야 첫 메시지가 user가 된다
+MAX_HISTORY = 19
 
-class Message(BaseModel):
-    message: str
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+# 대화 기록은 서버에 두지 않는다. 각 브라우저가 자기 대화를 보낸다
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1)
 
 @app.get("/", response_class=HTMLResponse)
 async def root():
@@ -21,17 +28,12 @@ async def root():
         return f.read()
 
 @app.post("/chat")
-async def chat(msg: Message):
-    conversation_history.append({"role": "user", "content": msg.message})
-    
+def chat(req: ChatRequest):
     response = client.messages.create(
         model="claude-haiku-4-5-20251001",
         max_tokens=1024,
         system="답변은 간결하게 3줄 이내로 해. 불필요한 나열은 하지 마.",
-        messages=conversation_history
+        messages=[m.model_dump() for m in req.messages[-MAX_HISTORY:]]
     )
     
-    reply = response.content[0].text
-    conversation_history.append({"role": "assistant", "content": reply})
-    
-    return {"reply": reply}
+    return {"reply": response.content[0].text}
