@@ -24,7 +24,7 @@ class ChatRequest(BaseModel):
 
 @app.get("/", response_class=HTMLResponse)
 async def root():
-    with open("index.html", "r", encoding="utf-8") as f:
+    with open("public/index.html", "r", encoding="utf-8") as f:
         return f.read()
 
 @app.post("/chat")

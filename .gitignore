@@ -8,3 +8,8 @@ __pycache__/
 # 가상환경
 venv/
 .venv/
+
+# Cloudflare
+node_modules/
+.wrangler/
+.dev.vars

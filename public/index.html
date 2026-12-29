@@ -263,7 +263,7 @@
         </div>
 
         <div class="input-area">
-            <input type="text" id="user-input" placeholder="메시지를 입력하세요..." />
+            <input type="text" id="user-input" maxlength="4000" placeholder="메시지를 입력하세요..." />
             <button id="send-btn">➤</button>
         </div>
     </div>
@@ -319,6 +319,24 @@
             if (!waiting) userInput.focus();
         }
 
+        // 접속 코드는 Cloudflare 배포에서만 필요하다. 한 번 입력하면 이 브라우저에 저장한다
+        async function postChat() {
+            const send = () => fetch('/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Access-Code': encodeURIComponent(localStorage.getItem('accessCode') || '')
+                },
+                body: JSON.stringify({ messages: conversation })
+            });
+            const res = await send();
+            if (res.status !== 401) return res;
+            const code = prompt('접속 코드를 입력하세요');
+            if (!code) return res;
+            localStorage.setItem('accessCode', code.trim());
+            return send();
+        }
+
         async function sendMessage() {
             if (isWaiting) return;
             const message = userInput.value.trim();
@@ -331,18 +349,14 @@
             showTyping();
 
             try {
-                const res = await fetch('/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ messages: conversation })
-                });
-                if (!res.ok) throw new Error('서버 오류 ' + res.status);
-                const data = await res.json();
+                const res = await postChat();
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || '응답을 받지 못했어요. 잠시 후 다시 시도해주세요.');
                 addMessage('assistant', data.reply);
                 conversation.push({ role: 'assistant', content: data.reply });
             } catch (err) {
                 conversation.pop(); // 답을 받지 못한 질문은 기록에서 뺀다
-                addMessage('assistant', '⚠️ 응답을 받지 못했어요. 잠시 후 다시 시도해주세요.');
+                addMessage('assistant', '⚠️ ' + (err instanceof TypeError ? '서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요.' : err.message));
             } finally {
                 hideTyping();
                 setWaiting(false);
